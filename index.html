@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cerca sintomo</title>
+<style>
+:root{
+  --bg:#f6f7f9;--sf:#fff;--tx:#1d2733;--mu:#5d6b7a;--ac:#b3261e;
+  --ln:#dde2e8;--chip:#e9edf2;--on:#1d2733;--onx:#fff;--ok:#166534;--okbg:#dcfce7;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)
+}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#12171d;--sf:#1a2129;--tx:#e8edf2;--mu:#94a1af;--ac:#ff8a80;
+    --ln:#2b3540;--chip:#252e38;--on:#e8edf2;--onx:#12171d;--ok:#86efac;--okbg:#14532d
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12171d;--sf:#1a2129;--tx:#e8edf2;--mu:#94a1af;--ac:#ff8a80;
+  --ln:#2b3540;--chip:#252e38;--on:#e8edf2;--onx:#12171d;--ok:#86efac;--okbg:#14532d
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:12px 14px 8px;z-index:5;border-bottom:1px solid var(--ln)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+h1{font-size:18px;margin:0}
+.amb-badge{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--chip);color:var(--tx);white-space:nowrap}
+input{width:100%;font:inherit;padding:12px 14px;border:1px solid var(--ln);border-radius:10px;background:var(--sf);color:var(--tx)}
+input:focus-visible,button:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+button{font:inherit;font-size:14px;border:0;border-radius:16px;padding:6px 12px;background:var(--chip);color:var(--tx);white-space:nowrap;cursor:pointer}
+button.on{background:var(--on);color:var(--onx)}
+main{padding:10px 14px 40px;max-width:720px;margin:0 auto}
+.n{color:var(--mu);font-size:13px;margin:4px 0 8px}
+.info{background:var(--sf);border:1px solid var(--ln);border-left:4px solid var(--ac);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:13px;color:var(--mu)}
+.c{background:var(--sf);border:1px solid var(--ln);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;transition:border-color .15s,transform .08s}
+.c:hover{border-color:var(--ac)}
+.c:active{transform:scale(0.995)}
+.t-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.t{color:var(--ac);font-weight:700;font-size:16px;text-transform:uppercase;letter-spacing:0.2px}
+.copy-hint{font-size:11px;color:var(--mu);flex-shrink:0}
+.s{font-style:italic;color:var(--mu);font-size:14px}
+.d{font-size:14px;margin-top:2px}
+.k{font-size:12px;color:var(--mu);margin-top:4px}
+mark{background:#ffe08a;color:#1d2733;border-radius:2px}
+.v{text-align:center;color:var(--mu);padding:30px 0}
+.toast{
+  position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));
+  transform:translateX(-50%) translateY(16px);opacity:0;pointer-events:none;
+  background:var(--okbg);color:var(--ok);border:1px solid var(--ok);
+  padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;
+  box-shadow:0 8px 24px rgba(0,0,0,.18);transition:opacity .18s,transform .18s;z-index:20;
+  max-width:92vw;text-align:center
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>Cerca sintomo</h1>
+    <span class="amb-badge" id="ambBadge" hidden></span>
+  </div>
+  <input id="q" type="search" placeholder="Scrivi: &quot;vedo doppio&quot;, &quot;sangue&quot;, &quot;occhi&quot;…" autocomplete="off" aria-label="Cerca">
+  <div class="chips" id="ch"></div>
+</header>
+<main>
+  <div id="info" class="info" hidden></div>
+  <div class="n" id="n"></div>
+  <div id="l"></div>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+var RAW = `Traumatica|Ferita lacero-contusa|Taglio irregolare|Lesione con bordi frastagliati da urto
+Traumatica|Trauma penetrante|Corpo estraneo conficcato|Oggetto che buca la cute ed entra nei tessuti/organi
+Traumatica|Trauma cranico commotivo|Colpo alla testa con svenimento|Perdita temporanea di coscienza
+Traumatica|Trauma cranico non commotivo|Colpo alla testa senza svenimento|Sempre sveglio
+Traumatica|Trauma facciale|Trauma al volto|Lesione alle strutture della faccia
+Traumatica|Trauma toracico|Botto al petto|Impatto, schiacciamento o cintura di sicurezza
+Traumatica|Trauma addominale|Botto alla pancia|Forte impatto alla zona addominale
+Traumatica|Trauma spinale|Trauma alla colonna|Rischio di danno al midollo
+Traumatica|Trauma dorso-lombare|Trauma alla schiena|Zona centrale o bassa della schiena
+Traumatica|Trauma bacino|Forte trauma all'anca/bacino|Rischio di grave emorragia interna
+Cardiaca|Episodio lipotimico|Gira la testa / quasi svenuto|Debolezza e svenimento imminente, senza perdere coscienza
+Cardiaca|Episodio sincopale|Svenimento completo|Perdita di coscienza breve con recupero rapido
+Cardiaca|Crisi ipotensiva|Pressione molto bassa|Massima &lt; 90 mmHg
+Cardiaca|Crisi ipertensiva|Picco di pressione|Massima &gt; 180 o minima &gt; 120 mmHg
+Cardiaca|Tachicardia|Cardiopalmo / palpitazioni|Battito &gt; 100 bpm
+Cardiaca|Bradicardia|Battito lento|&lt; 60 battiti/min
+Cardiaca|Circolo assente|Arresto cardiaco|Non respira, non cosciente, senza polso centrale
+Respiratoria|Tachipnea|Respiro affannoso/rapido|&gt; 20 atti/min
+Respiratoria|Bradipnea|Respiro troppo lento|&lt; 12 atti/min
+Respiratoria|Dispnea|Fame d'aria / respiro corto|Grave difficoltà a respirare
+Respiratoria|Tosse|Tosse|Espirazione forzata ed esplosiva
+Respiratoria|Espettorato|Catarro|Secrezione espulsa con la tosse
+Respiratoria|Emottisi|Sangue dalla bocca con tosse|Sangue rosso vivo da polmoni/vie aeree
+Respiratoria|Ipossiemia|Ossigeno basso|SpO2 &lt; 94%
+Neurologica|Paresi|Perdita di forza muscolare|Parziale, in braccio, gamba o viso
+Neurologica|Emiparesi|Metà corpo debole|Deficit di forza su un solo lato
+Neurologica|Tremore|Tremore involontario|Movimento oscillatorio involontario
+Neurologica|Atassia|Movimenti scoordinati|Perdita di coordinazione ed equilibrio
+Neurologica|Parestesia|Formicolio / addormentamento|Formicolio continuo
+Neurologica|Ipoestesia|Pelle insensibile|Ridotta sensibilità a tatto/calore
+Neurologica|Nevralgia|Dolore a fitta nervosa|Dolore acuto lancinante lungo un nervo
+Neurologica|Sciatalgia|Mal di schiena che scende sulla gamba|Dolore lungo il nervo sciatico fino al piede
+Neurologica|Afasia|Blocco del linguaggio / incomprensione|Non si esprime o non capisce, dice parole a caso
+Neurologica|Amnesia|Perdita di memoria|Eventi passati o recenti
+Neurologica|Stato confusionale|Disorientato / confuso|Non sa giorno e luogo, non si concentra
+Neurologica|Disfagia|Difficoltà a mandare giù il cibo / cibo di traverso|Difficoltà a deglutire solidi o liquidi
+Neurologica|Diplopia|Visione doppia|Due immagini di un singolo oggetto
+Neurologica|Epilessia|Convulsioni / crisi epilettica|Scatti involontari diffusi
+Neurologica|Disartria|Parola biascicata / voce impastata|Difficoltà ad articolare, tipica di ubriaco o ictus
+Neurologica|Disfonia|Raucedine / voce bassa|Alterazione della voce
+Neurologica|Aprassia del linguaggio|Incapacità di muovere la bocca per parlare|Sa cosa dire ma non coordina i muscoli
+Neurologica|Balbuzie|Balbuzie|Ripetizioni o blocchi nella parola
+Neurologica|Acinesia|Blocco totale dei movimenti|Non riesce a iniziare un movimento volontario
+Tossicologica|Agitazione psicomotoria|Paziente molesto / violento|Attività incontrollata con aggressività o ansia
+Tossicologica|Stato soporoso|Paziente quasi incosciente|Risponde solo a stimolo doloroso
+Tossicologica|Nistagmo|Occhi che ballano|Movimenti ritmici involontari dei bulbi
+Tossicologica|Allucinazioni e deliri|Vede cose inesistenti / paranoico|Da abuso di sostanze
+Gastroenterologica|Odinofagia|Gola che brucia/fa male quando manda giù|Dolore in gola/esofago nel deglutire
+Gastroenterologica|Pirosi|Bruciore di stomaco retrosternale|Bruciore verso petto e collo
+Gastroenterologica|Dispepsia|Cattiva digestione / mattone sullo stomaco|Pesantezza e gonfiore gastrico
+Gastroenterologica|Alvo alterato|Irregolarità intestinale|Variazione improvvisa dell'evacuazione
+Gastroenterologica|Stipsi|Stitichezza|Evacuazione rara, difficile, feci dure
+Gastroenterologica|Diarrea|Diarrea|Feci liquide o semiliquide frequenti
+Gastroenterologica|Tenesmo|Stimolo continuo a evacuare senza fare nulla|Spasmo doloroso con falso stimolo
+Gastroenterologica|Ipermeteorismo|Pancia piena di aria / gonfiore|Eccesso di gas
+Gastroenterologica|Ematemesi|Vomito con sangue vivo o fondi di caffè|Sangue da apparato digerente alto
+Gastroenterologica|Melena|Feci nere e catramose|Emorragia digerente alta
+Gastroenterologica|Rettorragia|Sangue vivo dall'ano|Sangue rosso vivo da retto/ano
+Gastroenterologica|Ittero|Pelle gialla|Cute e occhi gialli, problemi al fegato
+Gastroenterologica|Acolia|Feci bianche / color argilla|Blocco della bile
+Gastroenterologica|Coluria|Urine scure color coca-cola / birra scura|Problemi epatici
+Gastroenterologica|Epigastralgia|Dolore alla bocca dello stomaco|Parte alta e centrale dell'addome
+Gastroenterologica|Dolore in fossa iliaca dx|Dolore in basso a destra / appendicite|Quadrante inferiore destro
+Gastroenterologica|Addominalgia|Mal di pancia generico|Dolore in zona qualsiasi della pancia
+Urologica|Disuria|Bruciore a urinare|Emissione difficoltosa o dolorosa
+Urologica|Pollachiuria|Va in bagno ogni 5 minuti facendo pochissimo|Urina frequente in piccole quantità
+Urologica|Nicturia|Urinare spesso di notte|Si sveglia di continuo per urinare
+Urologica|Stranguria|Punta di spillo / dolore atroce a urinare|Minzione goccia a goccia, dolorosa
+Urologica|Ematuria|Sangue nelle urine|Urine color lavatura di carne
+Urologica|Piuria|Urine torbide con pus / infezione|Pus visibile, urine maleodoranti
+Urologica|Anuria|Blocco renale completo / non urina da ore|&lt; 100 ml/24h
+Urologica|Oliguria|Urina pochissimo|&lt; 500 ml/24h
+Urologica|Sospetta colica renale|Fianco bloccato che irradia davanti|Dolore lombare da un lato verso l'inguine
+Oculistica|Astenopia|Occhi stanchi e brucianti|Affaticamento con bruciore o mal di testa
+Oculistica|Polidacria|Lacrimazione continua|Troppe lacrime
+Oculistica|Ectalopia|Fastidio alla luce intensa / fotofobia|Non tiene gli occhi aperti alla luce
+Oculistica|Oftalmodinia|Male dentro l'occhio|Dolore nel bulbo oculare
+Oculistica|Iofema|Pozza di sangue dentro l'occhio|Sangue nella camera anteriore
+Oculistica|Emosfagma|Occhio rosso / capillare rotto|Sangue sotto la congiuntiva
+Oculistica|Ipopion|Pus dentro l'occhio|Materiale purulento nell'occhio
+Oculistica|Amaurosi|Cecità improvvisa e temporanea|Perdita breve della vista in uno o due occhi
+Oculistica|Ipovisus|Calo della vista|Diminuzione improvvisa dell'acuità visiva
+Oculistica|Metamorfopsia|Linee dritte viste storte|Linee ondulate o deformate
+Oculistica|Fosfeni|Lampi di luce / scintille visive|Flash o stelline anche a occhi chiusi
+Ostetrica|Metrorragia|Perdite di sangue fuori dal ciclo|Sanguinamento uterino anomalo
+Ostetrica|Pelvalgia acuta|Dolore al basso ventre / ovaie|Dolore forte e improvviso al bacino
+Ostetrica|Riduzione movimenti fetali|Il bimbo non si muove come prima|Criterio d'allarme
+Ostetrica|Amniorexi prematura|Rottura delle acque fuori tempo|Perdita di liquido prima del travaglio
+Ostetrica|Ipercinesia|Pancia sempre dura / troppe contrazioni|Contrazioni troppo frequenti o prolungate
+Infettiva|Iperpiressia|Febbrone oltre 40|Temperatura &gt; 40 °C
+Infettiva|Febbre ricorrente|Febbre che va e viene a giorni|Giorni di febbre alta alternati a normali
+Infettiva|Atralgia|Dolore alle articolazioni / ossa rotte|Dolore alle giunture, stati influenzali
+Infettiva|Esantema|Macchie sulla pelle / sfoghi|Es. varicella, morbillo
+ORL|Otalgia|Mal d'orecchio|Dolore dentro o intorno all'orecchio
+ORL|Otorrea|Orecchio che cola liquido/pus|Liquido siero-purulento dal condotto
+ORL|Otorragia|Sangue dall'orecchio|Segno critico nei traumi
+ORL|Ipoacusia|Orecchie tappate / sordità parziale|Calo dell'udito
+ORL|Anacusia|Sordità totale a DX o SX|Perdita completa in un orecchio
+ORL|Acufene|Fischio / ronzio nelle orecchie|Rumore senza suoni esterni
+ORL|Vertigini|La stanza gira / perdita di equilibrio|Ambiente che ruota
+ORL|Rinorrea|Naso che cola continuamente|Muco o liquido limpido
+ORL|Ostruzione nasale|Naso chiuso|Aria non passa
+ORL|Epistassi|Sangue dal naso|Premere le ali del naso
+ORL|Anosmia|Perdita dell'olfatto|Non sente odori
+ORL|Afonia|Senza voce|Riesce solo a sussurrare
+ORL|Globus faringeo|Nodo in gola che non va giù|Sensazione di corpo estraneo in gola
+ORL|Disgeusia|Sapori alterati / cibo senza gusto|Alterata percezione del gusto
+ORL|Scialorrea|Bava alla bocca / troppa saliva|Saliva eccessiva che esce dalle labbra
+Dermatologica|Prurito|Voglia di grattarsi|Sensazione che spinge a grattarsi
+Dermatologica|Tricodinia|Dolore ai capelli / cuoio capelluto|Fastidio alla radice dei capelli
+Dermatologica|Allodinia cutanea|Dolore toccando la pelle|Dolore da stimolo leggerissimo (lenzuolo)
+Dermatologica|Macula|Macchia rossa piatta sulla pelle|Non sollevata, non si sente al tatto
+Dermatologica|Nodulo|Pallina dura sotto la pelle|Lesione solida, tonda, palpabile
+Dermatologica|Vescicole|Bollicine d'acqua sulla pelle|Liquido trasparente (herpes, varicella)
+Dermatologica|Bolle|Vesciche grandi da scottatura|Tipiche delle ustioni di II grado
+Dermatologica|Pomfi|Punture di zanzara giganti / orticaria|Rilievi gonfi, rossi, pruriginosi (allergia)`;
+
+var AMBITI = {
+  "C01": { label: "C01 TRAUMATOLOGICO", cat: "Traumatica" },
+  "C02": { label: "C02 CARDIOCIRCOLATORIO", cat: "Cardiaca" },
+  "C03": { label: "C03 RESPIRATORIO", cat: "Respiratoria" },
+  "C04": { label: "C04 NEUROLOGICO", cat: "Neurologica" },
+  "C05": { label: "C05 PSICHIATRICO", cat: null },
+  "C06": { label: "C06 NEOPLASTICO", cat: null },
+  "C07": { label: "C07 TOSSICOLOGICO", cat: "Tossicologica" },
+  "C08": { label: "C08 METABOLICO", cat: null },
+  "C09": { label: "C09 GASTROENTEROLOGICO", cat: "Gastroenterologica" },
+  "C10": { label: "C10 UROLOGICO", cat: "Urologica" },
+  "C11": { label: "C11 OCULISTICO", cat: "Oculistica" },
+  "C12": { label: "C12 OTORINO-LARINGOIATRICO", cat: "ORL" },
+  "C13": { label: "C13 DERMATOLOGICO", cat: "Dermatologica" },
+  "C14": { label: "C14 OSTETRICO", cat: "Ostetrica" },
+  "C15": { label: "C15 INFETTIVO", cat: "Infettiva" },
+  "C19": { label: "C19 ALTRA PATOLOGIA", cat: null },
+  "C20": { label: "C20 NON IDENTIFICATO", cat: null }
+};
+
+var ALIAS_CAT = {
+  "traumatologico": "Traumatica", "traumatica": "Traumatica",
+  "cardiocircolatorio": "Cardiaca", "cardiologico": "Cardiaca", "cardiaca": "Cardiaca",
+  "respiratorio": "Respiratoria", "respiratoria": "Respiratoria",
+  "neurologico": "Neurologica", "neurologica": "Neurologica",
+  "tossicologico": "Tossicologica", "tossicologica": "Tossicologica",
+  "gastroenterologico": "Gastroenterologica", "gastroenterologica": "Gastroenterologica",
+  "urologico": "Urologica", "urologica": "Urologica",
+  "oculistico": "Oculistica", "oculistica": "Oculistica",
+  "otorino-laringoiatrico": "ORL", "otorinolaringoiatrico": "ORL", "orl": "ORL",
+  "dermatologico": "Dermatologica", "dermatologica": "Dermatologica",
+  "ostetrico": "Ostetrica", "ostetrica": "Ostetrica",
+  "infettivo": "Infettiva", "infettiva": "Infettiva"
+};
+
+function decodeEnt(s){
+  return (s || "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+}
+
+function esc(s){
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function norm(s){
+  return decodeEnt(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+var D = RAW.split("\n").map(function(r){
+  var a = r.split("|");
+  var tClean = decodeEnt(a[1] || "").trim();
+  return {
+    c: decodeEnt(a[0] || "").trim(),
+    t: tClean,
+    codeVal: tClean.toUpperCase(),
+    s: decodeEnt(a[2] || "").trim(),
+    d: decodeEnt(a[3] || "").trim()
+  };
+});
+
+var cats = ["Tutte"].concat(D.reduce(function(a, x){
+  if (a.indexOf(x.c) < 0) a.push(x.c);
+  return a;
+}, []));
+
+function resolveInitialState(){
+  var params = new URLSearchParams(window.location.search);
+  var rawParam = (params.get("ambito") || params.get("cat") || params.get("c") || "").trim();
+  if (!rawParam) return { cur: "Tutte", badge: "", notice: "" };
+
+  var upper = rawParam.toUpperCase();
+  var codeMatch = upper.match(/^C\d{2}/);
+  var codeKey = codeMatch ? codeMatch[0] : (AMBITI[upper] ? upper : "");
+
+  if (codeKey && AMBITI[codeKey]){
+    var info = AMBITI[codeKey];
+    if (info.cat){
+      return {
+        cur: info.cat,
+        badge: info.label,
+        notice: "Filtro applicato per <strong>" + esc(info.label) + "</strong>. Tocca un sintomo per copiare solo il nome tecnico in MAIUSCOLO."
+      };
+    }
+    return {
+      cur: "Tutte",
+      badge: info.label,
+      notice: "Per <strong>" + esc(info.label) + "</strong> non ci sono ancora voci dedicate nell'elenco: vengono mostrate tutte le categorie per permetterti la ricerca libera."
+    };
+  }
+
+  var low = norm(rawParam);
+  if (ALIAS_CAT[low]){
+    var mapped = ALIAS_CAT[low];
+    return { cur: mapped, badge: rawParam.toUpperCase(), notice: "" };
+  }
+
+  var exactCat = cats.find(function(c){ return norm(c) === low; });
+  if (exactCat){
+    return { cur: exactCat, badge: exactCat, notice: "" };
+  }
+
+  return { cur: "Tutte", badge: "", notice: "" };
+}
+
+var init = resolveInitialState();
+var cur = init.cur;
+var q = document.getElementById("q");
+var L = document.getElementById("l");
+var N = document.getElementById("n");
+var CH = document.getElementById("ch");
+var INFO = document.getElementById("info");
+var BADGE = document.getElementById("ambBadge");
+var TOAST = document.getElementById("toast");
+var toastTimer = null;
+
+if (init.badge){
+  BADGE.textContent = init.badge;
+  BADGE.hidden = false;
+}
+if (init.notice){
+  INFO.innerHTML = init.notice;
+  INFO.hidden = false;
+}
+
+function hl(s, words){
+  var plain = decodeEnt(s);
+  var safe = esc(plain);
+  if (!words.length) return safe;
+
+  var nStr = norm(plain);
+  var marks = new Array(plain.length).fill(0);
+
+  words.forEach(function(w){
+    if (!w) return;
+    var pos = nStr.indexOf(w);
+    while (pos >= 0){
+      for (var k = 0; k < w.length && (pos + k) < marks.length; k++){
+        marks[pos + k] = 1;
+      }
+      pos = nStr.indexOf(w, pos + 1);
+    }
+  });
+
+  var out = "";
+  for (var i = 0; i < plain.length; i++){
+    var ch = esc(plain[i]);
+    if (marks[i]){
+      out += (i > 0 && marks[i - 1] ? "" : "<mark>") + ch + (i + 1 < plain.length && marks[i + 1] ? "" : "</mark>");
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+function showToast(msg){
+  TOAST.textContent = msg;
+  TOAST.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){
+    TOAST.classList.remove("show");
+  }, 2400);
+}
+
+function copyUpperTerm(term){
+  var val = String(term || "").toUpperCase();
+  if (!val) return;
+
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(val).then(function(){
+      showToast("Copiato: " + val);
+    }).catch(function(){
+      fallbackCopy(val);
+    });
+  } else {
+    fallbackCopy(val);
+  }
+}
+
+function fallbackCopy(val){
+  var ta = document.createElement("textarea");
+  ta.value = val;
+  ta.setAttribute("readonly", "");
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand("copy");
+    showToast("Copiato: " + val);
+  } catch (e) {
+    showToast("Seleziona: " + val);
+  }
+  document.body.removeChild(ta);
+}
+
+function syncChips(){
+  [].forEach.call(CH.children, function(b){
+    b.className = (b.dataset.c === cur) ? "on" : "";
+  });
+}
+
+function render(){
+  var words = norm(q.value).split(/\s+/).filter(Boolean);
+  var out = [];
+
+  D.forEach(function(x){
+    if (cur !== "Tutte" && x.c !== cur) return;
+    var hay = norm(x.t + " " + x.s + " " + x.d + " " + x.c);
+    if (words.every(function(k){ return hay.indexOf(k) >= 0; })){
+      out.push(x);
+    }
+  });
+
+  N.textContent = out.length + (out.length === 1 ? " risultato" : " risultati");
+
+  if (!out.length){
+    L.innerHTML = '<div class="v">Nessun risultato. Prova una parola più corta (es. "sangue", "occhio").</div>';
+    return;
+  }
+
+  L.innerHTML = out.map(function(x){
+    return (
+      '<div class="c" role="button" tabindex="0" data-code="' + esc(x.codeVal) + '" aria-label="Copia ' + esc(x.codeVal) + '">' +
+        '<div class="t-row">' +
+          '<div class="t">' + hl(x.codeVal, words) + '</div>' +
+          '<span class="copy-hint">Tocca per copiare</span>' +
+        '</div>' +
+        '<div class="s">' + hl(x.s, words) + '</div>' +
+        '<div class="d">' + hl(x.d, words) + '</div>' +
+        '<div class="k">' + esc(x.c) + '</div>' +
+      '</div>'
+    );
+  }).join("");
+}
+
+CH.innerHTML = cats.map(function(c){
+  return '<button type="button" data-c="' + esc(c) + '"' + (c === cur ? ' class="on"' : '') + '>' + esc(c) + '</button>';
+}).join("");
+
+CH.addEventListener("click", function(e){
+  var b = e.target.closest("button");
+  if (!b) return;
+  cur = b.dataset.c;
+  syncChips();
+  render();
+});
+
+L.addEventListener("click", function(e){
+  var card = e.target.closest(".c");
+  if (!card) return;
+  copyUpperTerm(card.dataset.code);
+});
+
+L.addEventListener("keydown", function(e){
+  if (e.key === "Enter" || e.key === " "){
+    var card = e.target.closest(".c");
+    if (!card) return;
+    e.preventDefault();
+    copyUpperTerm(card.dataset.code);
+  }
+});
+
+q.addEventListener("input", render);
+render();
+</script>
+</body>
+</html>
